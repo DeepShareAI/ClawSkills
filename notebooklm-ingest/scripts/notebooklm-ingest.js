@@ -92,6 +92,7 @@ const EXIT_CODES = Object.freeze({
   unknown_host: 42,
   upstream_unavailable: 43,
   internal_error: 44,
+  unsupported_credential: 45,
   // cron (cron.js)
   schedule_missing: 50,
   cron_failed: 51,

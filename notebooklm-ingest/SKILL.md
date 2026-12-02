@@ -305,6 +305,7 @@ were computed against this request. This table is the fallback.
 | `quota_exceeded` | 39 | the account already stores as many ingest sources as it is allowed | Say the wiki is full for ingest sources and that nothing was stored. Removing sources they no longer need is what frees it. |
 | `upstream_unavailable` | 43 | javis-server recorded that this container could not reach NotebookLM at all | Offer re-authorisation with `chat_emit_action_buttons`. No wiki content was lost and nothing was changed. |
 | `internal_error` | 44 | javis-server could not store the source | Say nothing was stored and the next run will retry. Report the source id if it keeps happening. |
+| `unsupported_credential` | 45 | javis-server accepted the credential but it may not do this: the request must come from the Javis app or a Javis connector signed in as this account | Ask again from the Javis app or a Javis connector signed in as this account; nothing was changed. |
 | `no_recent_run` | 40 | there is no run state to report: nothing fetched or pushed in this turn | Right answer, not a failure: silence beats a digest with no run behind it. Do not run `fetch` to make the refusal go away. |
 | `stale_run` | 41 | the run state on disk is more than six hours old, so it belongs to a run that died | Start a fresh run rather than reporting stale state. Nothing was lost. |
 | `unknown_host` | 42 | the host named for the bridge is not one this skill knows | Offer the two hosts the refusal lists and ask which they meant. |

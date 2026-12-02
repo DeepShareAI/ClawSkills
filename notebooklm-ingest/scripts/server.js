@@ -175,6 +175,10 @@ const REFUSALS = Object.freeze({
     reason: 'javis-server could not store the source',
     next: 'say nothing was stored and the next run will retry; report the source id if it keeps happening',
   },
+  unsupported_credential: {
+    reason: 'javis-server accepted the credential but it may not do this: the request must come from the Javis app or a Javis connector signed in as this account',
+    next: 'ask again from the Javis app or a Javis connector signed in as this account; nothing was changed',
+  },
   // --- this module's own ------------------------------------------------
   unauthorized: {
     reason: 'javis-server rejected the container gateway token',

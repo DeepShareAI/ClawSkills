@@ -2,7 +2,8 @@
  * agent-card-writer — HTTP, auth and submission rules (no dependencies; Node >= 18 fetch).
  *
  * Spec: javis.is/docs/superpowers/specs/2026-12-01-openclaw-a2a-ask-javis-design.md
- * Design 1, R1, R16. 0.2.0 (fix run 1): up to 3 topics per person, one row each. Auth follows todo-spend-tracker/scripts/lib.js: the gateway
+ * Design 1, R1, R16. 0.2.0 (fix run 1): up to 3 topics per person, one row each.
+ * 0.2.1 (fix run 2): the context command prints a compact index (compactContext). Auth follows todo-spend-tracker/scripts/lib.js: the gateway
  * token OPENCLAW_GATEWAY_TOKEN (injected in the openclaw container) as a Bearer,
  * against JAVIS_SERVER_URL (default http://javis-server:8000).
  */
@@ -12,7 +13,7 @@ const crypto = require('crypto');
 
 const SLUG = 'agent-card-writer';
 const TYPE = 'agent_card_summary';
-const SKILL_VERSION = '0.2.0';
+const SKILL_VERSION = '0.2.1';
 const DEFAULT_SERVER = 'http://javis-server:8000';
 
 const LIMITS = {
@@ -24,6 +25,14 @@ const LIMITS = {
   topics_max: 3,
   source_page_ids_max: 50,
   source_page_id_max_chars: 200,
+};
+
+// The compact context (0.2.1): a 300-page index printed in full (146 KB) ran the
+// cron turn out of time. The agent sees only the strongest pages.
+const CONTEXT_LIMITS = {
+  pages_shown_max: 60,
+  page_summary_max_chars: 100,
+  page_title_max_chars: 80,
 };
 
 // ---- auth / server -------------------------------------------------------
@@ -71,6 +80,77 @@ function getContext(token) {
 
 function postSkillData(token, body) {
   return request('POST', '/api/skill/data', token, body);
+}
+
+// ---- compact context ------------------------------------------------------
+// Clip to at most max code points; a clipped string ends with "…".
+function clip(v, max) {
+  const chars = Array.from(cleanText(v == null ? '' : v));
+  if (chars.length <= max) return chars.join('');
+  return `${chars.slice(0, max - 1).join('').trimEnd()}…`;
+}
+
+function sourceCountOf(p) {
+  const n = p && p.source_count;
+  return typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+function updatedAtOf(p) {
+  const t = p && typeof p.updated_at === 'string' ? Date.parse(p.updated_at) : NaN;
+  return Number.isNaN(t) ? -Infinity : t;
+}
+
+function listOf(v) {
+  return Array.isArray(v) ? v : [];
+}
+
+// Pure: the server's context -> what the agent reads. At most 60 pages, ranked by
+// source_count desc, then updated_at desc (ties keep the server's order), each
+// {slug, title, source_count, summary<=100 chars}; plus total_pages, existing,
+// discarded and limits. Never throws on a missing or odd field.
+function compactContext(ctx) {
+  const c = ctx && typeof ctx === 'object' ? ctx : {};
+  const pages = listOf(c.pages).filter((p) => p && typeof p === 'object');
+  const ranked = pages
+    .map((p, i) => ({ p, i, n: sourceCountOf(p), t: updatedAtOf(p) }))
+    .sort((a, b) => (b.n - a.n) || (b.t === a.t ? 0 : (b.t > a.t ? 1 : -1)) || (a.i - b.i))
+    .slice(0, CONTEXT_LIMITS.pages_shown_max)
+    .map(({ p, n }) => ({
+      slug: String(p.slug == null ? '' : p.slug),
+      title: clip(p.title, CONTEXT_LIMITS.page_title_max_chars),
+      source_count: n,
+      summary: clip(p.summary, CONTEXT_LIMITS.page_summary_max_chars),
+    }));
+  const limits = c.limits && typeof c.limits === 'object' && !Array.isArray(c.limits) ? c.limits : {};
+  return {
+    enabled: c.enabled === true,
+    role: c.role == null ? null : c.role,
+    total_pages: pages.length,
+    pages_shown: ranked.length,
+    pages: ranked,
+    existing: listOf(c.existing),
+    discarded: listOf(c.discarded),
+    limits: { ...limits, ...CONTEXT_LIMITS },
+  };
+}
+
+// The printed form: valid JSON, one page per line (no indentation inside a page).
+function formatContext(compact) {
+  const lines = ['{'];
+  const keys = Object.keys(compact);
+  keys.forEach((k, ki) => {
+    const last = ki === keys.length - 1 ? '' : ',';
+    const v = compact[k];
+    if (Array.isArray(v) && v.length) {
+      lines.push(`  ${JSON.stringify(k)}: [`);
+      v.forEach((item, i) => lines.push(`    ${JSON.stringify(item)}${i === v.length - 1 ? '' : ','}`));
+      lines.push(`  ]${last}`);
+    } else {
+      lines.push(`  ${JSON.stringify(k)}: ${JSON.stringify(v)}${last}`);
+    }
+  });
+  lines.push('}');
+  return lines.join('\n');
 }
 
 // ---- rules ---------------------------------------------------------------
@@ -278,10 +358,13 @@ module.exports = {
   SKILL_VERSION,
   DEFAULT_SERVER,
   LIMITS,
+  CONTEXT_LIMITS,
   HttpError,
   serverUrl,
   requireToken,
   getContext,
+  compactContext,
+  formatContext,
   postSkillData,
   topicSlug,
   countSentences,

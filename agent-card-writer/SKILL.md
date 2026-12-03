@@ -26,27 +26,32 @@ user asks about it in chat, say what it does and that the card in HiJavis decide
 
 ## Run steps
 
-Follow these three steps in order, and nothing else.
+Follow these three steps in order, and nothing else. The run has a time limit: work in one pass.
 
-**Step 1. Read the context.**
+**Step 1. Read the context** (once).
 
 ```bash
 node scripts/agent-card-writer.js context
 ```
 
-It prints `{enabled, role, pages, existing, discarded, limits}`:
+It prints a compact JSON, `{enabled, role, total_pages, pages_shown, pages, existing, discarded, limits}`:
 
-- `pages`: the AgentBrain page index, `{slug, type, title, summary, source_count, updated_at}` each.
+- `pages`: at most 60 AgentBrain pages, strongest first (most sources, then most recently
+  updated), `{slug, title, source_count, summary}` each. `summary` is clipped to 100 characters.
+- `total_pages`: how many pages the person has in all; the rest are weaker, so leave them out.
 - `existing`: rows this skill wrote before, `{dedup_key, topic, summary, status}` each.
 - `discarded`: topics the user said Don't share to, `{topic, topic_slug, ...}` each.
 - `limits.summary_max_chars`: 280.
 
 If `enabled` is false, or `pages` is empty, go to step 3 with `{"topics": []}`.
 
-**Step 2. Judge** (the rules below): pick up to 3 topics, count each one's pages and notes, write
-each summary, and decide which of them need writing at all.
+This list is all you need. Do not list, open, search or grep the AgentBrain pages or any other
+files, and do not run `context` again.
 
-**Step 3. Submit the result.**
+**Step 2. Judge** (the rules below), in one pass over that list: pick up to 3 topics, count each
+one's pages and notes, write each summary, and decide which of them need writing at all.
+
+**Step 3. Submit the result** once, with every topic in one call.
 
 ```bash
 echo '<json>' | node scripts/agent-card-writer.js submit
@@ -76,8 +81,9 @@ submit the whole list again, at most twice. Then stop. Do not reply with the sum
 
 **Pick up to 3 topics the person clearly knows well, strongest first.**
 
-- Group the pages in `pages` by subject (an entity page and the concept and project pages about
-  it are one topic).
+- Use only the pages in `pages` (the compact list from step 1).
+- Group the pages in `pages` by subject, from their titles and summaries (pages about the same
+  person, product, project or field are one topic).
 - For each candidate, count the pages about it (`wiki_pages`) and add up their `source_count`
   (`notes`: the notes, recordings and other sources behind those pages).
 - Rank the candidates by pages and sources and keep the top 3 at most (fewer when fewer clearly
@@ -127,7 +133,8 @@ cron prompt.
 
 ## Files
 
-- `scripts/agent-card-writer.js`: the `context` and `submit` commands (no dependencies, Node >= 18).
+- `scripts/agent-card-writer.js`: the `context` (compact index, at most 60 pages) and `submit`
+  commands (no dependencies, Node >= 18).
 - `scripts/lib.js`: the validation rules (280 chars, 2-3 sentences, no email or phone, the slug rule)
   and the POST body.
 

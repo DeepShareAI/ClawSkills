@@ -3,10 +3,12 @@
  * agent-card-writer — the two commands the cron run uses (spec Design 1, R1).
  *
  *   node scripts/agent-card-writer.js context
- *       GET /api/a2a-match/skill/context and print its JSON:
- *       { enabled, role, pages: [{slug, type, title, summary, source_count, updated_at}],
- *         existing: [{dedup_key, topic, summary, status}],
- *         limits: {summary_max_chars, max_pages} }
+ *       GET /api/a2a-match/skill/context and print a COMPACT JSON (0.2.1):
+ *       { enabled, role, total_pages, pages_shown,
+ *         pages: [{slug, title, source_count, summary}]  (at most 60, ranked by
+ *           source_count desc then updated_at desc; summary clipped to 100 chars),
+ *         existing: [{dedup_key, topic, summary, status}], discarded: [...],
+ *         limits: {summary_max_chars, max_pages, pages_shown_max, page_summary_max_chars, ...} }
  *
  *   echo '<json>' | node scripts/agent-card-writer.js submit
  *       Read {"topics": [{topic, summary, wiki_pages, notes, source_page_ids}, ...]}
@@ -51,7 +53,7 @@ async function main(argv, io = {}) {
   const cmd = argv[0];
   if (cmd === 'context') {
     const token = lib.requireToken();
-    out(JSON.stringify(await lib.getContext(token), null, 2));
+    out(lib.formatContext(lib.compactContext(await lib.getContext(token))));
     return 0;
   }
   if (cmd === 'submit') {

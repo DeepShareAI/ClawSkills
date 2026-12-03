@@ -1,7 +1,7 @@
 'use strict';
 // agent-card-writer SKILL.md and package wiring — R1 (the judgment and the run
 // steps the javis-server cron prompt names), R16 (first shipped as agent-card-writer-v0.1.0;
-// 0.2.0 = fix run 1, up to 3 topics).
+// 0.2.0 = fix run 1, up to 3 topics; 0.2.1 = fix run 2, compact context).
 // TC-S2-1, TC-S2-2.
 
 const { test } = require('node:test');
@@ -55,10 +55,10 @@ test('SKILL.md [R1]: the topic is never hard-coded to HiJavis', () => {
   assert.match(body, /never hard-code/i);
 });
 
-test('package.json [R16]: name agent-card-writer, version 0.2.0, node --test, node >= 18', () => {
+test('package.json [R16]: name agent-card-writer, version 0.2.1, node --test, node >= 18', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(DIR, 'package.json'), 'utf8'));
   assert.equal(pkg.name, 'agent-card-writer');
-  assert.equal(pkg.version, '0.2.0');
+  assert.equal(pkg.version, '0.2.1');
   assert.equal(pkg.scripts.test, 'node --test');
   assert.equal(pkg.engines.node, '>=18');
   assert.equal(pkg.dependencies, undefined, 'no dependencies');

@@ -24,10 +24,15 @@ so: each summary shows up in HiJavis as its own card with **Allow** and **Don't 
 A daily openclaw cron in your container (registered by javis-server) runs three steps:
 
 ```bash
-node scripts/agent-card-writer.js context                         # read the page index
+node scripts/agent-card-writer.js context                         # read the compact page index
 # judge: pick the topic, write the summary
 echo '<json>' | node scripts/agent-card-writer.js submit          # one pending row per topic
 ```
+
+`context` prints a compact index (0.2.1): at most 60 pages, ranked by `source_count` then
+`updated_at`, each `{slug, title, source_count, summary}` with the summary clipped to 100
+characters, plus `total_pages`, `existing`, `discarded` and `limits`. A full 300-page index was
+too long for the cron run to finish.
 
 `submit` takes `{"topics": [{topic, summary, wiki_pages, notes, source_page_ids}, ...]}` (at most 3,
 strongest first) or `{"topics": []}`, and writes one `skill_data` row per topic in a single upsert
@@ -43,4 +48,4 @@ npm test     # node --test, against a local fake server only
 ```
 
 Releases ship as annotated tags `agent-card-writer-v<version>` on this repo (first:
-`agent-card-writer-v0.1.0`; current version 0.2.0: up to 3 topics per person).
+`agent-card-writer-v0.1.0`; 0.2.0: up to 3 topics per person; current version 0.2.1: the compact context, at most 60 pages).

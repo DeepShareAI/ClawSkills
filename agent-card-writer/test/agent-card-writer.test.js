@@ -2,7 +2,7 @@
 // agent-card-writer — context and submit against a local fake javis-server.
 // R1 (one pending agent_card_summary row per account, topic + summary + counts),
 // TC-S2-1 (the sharer's row), TC-S2-2 (the asker's row; summaries hold no
-// personal data). R16: the row carries skill_version 0.2.0 (fix run 1; multi-topic
+// personal data). R16: the row carries skill_version 0.2.1 (fix run 2, compact context; 0.2.0 = fix run 1, multi-topic
 // cases live in multi-topic.test.js). The 0.1.0 single-topic shape still submits.
 // Never calls a real server: every request goes to an http server on 127.0.0.1.
 
@@ -83,7 +83,7 @@ function run(args, { url, stdin, token = TOKEN } = {}) {
 
 // ---- context ----------------------------------------------------------------
 
-test('context [R1, TC-S2-1]: GETs /api/a2a-match/skill/context with the gateway bearer and prints the JSON', async () => {
+test('context [R1, TC-S2-1]: GETs /api/a2a-match/skill/context with the gateway bearer and prints the compact JSON', async () => {
   const fake = await startFake();
   try {
     const r = await run(['context'], { url: fake.url });
@@ -93,7 +93,11 @@ test('context [R1, TC-S2-1]: GETs /api/a2a-match/skill/context with the gateway 
     assert.equal(req.method, 'GET');
     assert.equal(req.url, '/api/a2a-match/skill/context');
     assert.equal(req.headers.authorization, `Bearer ${TOKEN}`);
-    assert.deepEqual(JSON.parse(r.stdout), CONTEXT);
+    // 0.2.1: the printed JSON is the compact form (see compact-context.test.js).
+    assert.deepEqual(JSON.parse(r.stdout), lib.compactContext(CONTEXT));
+    assert.deepEqual(JSON.parse(r.stdout).pages, [
+      { slug: 'hijavis', title: 'HiJavis', source_count: 12, summary: 'Voice app.' },
+    ]);
   } finally { await fake.close(); }
 });
 
@@ -239,7 +243,7 @@ test('submit body [R1, R16, TC-S2-1]: one pending agent_card_summary upsert, key
         notes: 37,
         source_page_ids: ['hijavis', 'hijavis-ios-app', 'agent-access'],
         written_at: '2026-12-01T09:00:00.000Z',
-        skill_version: '0.2.0',
+        skill_version: '0.2.1',
       },
     }],
   });

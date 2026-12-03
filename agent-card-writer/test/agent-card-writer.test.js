@@ -2,7 +2,8 @@
 // agent-card-writer — context and submit against a local fake javis-server.
 // R1 (one pending agent_card_summary row per account, topic + summary + counts),
 // TC-S2-1 (the sharer's row), TC-S2-2 (the asker's row; summaries hold no
-// personal data). R16: the row carries skill_version 0.1.0.
+// personal data). R16: the row carries skill_version 0.2.0 (fix run 1; multi-topic
+// cases live in multi-topic.test.js). The 0.1.0 single-topic shape still submits.
 // Never calls a real server: every request goes to an http server on 127.0.0.1.
 
 const { test } = require('node:test');
@@ -238,7 +239,7 @@ test('submit body [R1, R16, TC-S2-1]: one pending agent_card_summary upsert, key
         notes: 37,
         source_page_ids: ['hijavis', 'hijavis-ios-app', 'agent-access'],
         written_at: '2026-12-01T09:00:00.000Z',
-        skill_version: '0.1.0',
+        skill_version: '0.2.0',
       },
     }],
   });
@@ -257,7 +258,9 @@ test('submit [R1, TC-S2-1, TC-S2-2]: POSTs the exact body with the bearer and pr
     assert.match(req.headers['content-type'], /application\/json/);
     const written = req.body.items[0].payload.written_at;
     assert.match(written, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
-    assert.deepEqual(req.body, lib.buildBody(lib.validateSubmission(GOOD), { now: written }));
+    assert.deepEqual(req.body, lib.buildBodyMany(lib.validateSubmissions(GOOD), { now: written }));
+    assert.equal(req.body.items.length, 1);
+    assert.equal(req.body.items[0].payload.rank, 1);
     const out = JSON.parse(r.stdout);
     assert.deepEqual(out, { upserted: 1, unchanged: 0, deleted: 0 });
   } finally { await fake.close(); }

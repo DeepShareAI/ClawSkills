@@ -2,7 +2,7 @@
  * agent-card-writer — HTTP, auth and submission rules (no dependencies; Node >= 18 fetch).
  *
  * Spec: javis.is/docs/superpowers/specs/2026-12-01-openclaw-a2a-ask-javis-design.md
- * Design 1, R1, R16. Auth follows todo-spend-tracker/scripts/lib.js: the gateway
+ * Design 1, R1, R16. 0.2.0 (fix run 1): up to 3 topics per person, one row each. Auth follows todo-spend-tracker/scripts/lib.js: the gateway
  * token OPENCLAW_GATEWAY_TOKEN (injected in the openclaw container) as a Bearer,
  * against JAVIS_SERVER_URL (default http://javis-server:8000).
  */
@@ -12,7 +12,7 @@ const crypto = require('crypto');
 
 const SLUG = 'agent-card-writer';
 const TYPE = 'agent_card_summary';
-const SKILL_VERSION = '0.1.0';
+const SKILL_VERSION = '0.2.0';
 const DEFAULT_SERVER = 'http://javis-server:8000';
 
 const LIMITS = {
@@ -21,6 +21,7 @@ const LIMITS = {
   summary_min_sentences: 2,
   summary_max_sentences: 3,
   slug_max_chars: 60,
+  topics_max: 3,
   source_page_ids_max: 50,
   source_page_id_max_chars: 200,
 };
@@ -187,27 +188,88 @@ function validateSubmission(input) {
   };
 }
 
+// Word tokens of a topic slug (ASCII slugs only; a "topic-<hash>" fallback has none).
+function slugWords(slug) {
+  if (/^topic-[0-9a-f]{12}$/.test(slug)) return [];
+  return slug.split('-').filter(Boolean);
+}
+
+// A topic is a sub-area of another when every word of one is in the other
+// ("HiJavis" and "HiJavis iOS app", "Machine learning" and "AI and machine learning").
+function isSubArea(slugA, slugB) {
+  const a = slugWords(slugA);
+  const b = slugWords(slugB);
+  if (!a.length || !b.length) return false;
+  const [small, big] = a.length <= b.length ? [a, b] : [b, a];
+  const set = new Set(big);
+  return small.every((w) => set.has(w));
+}
+
+// Pure: the agent's JSON -> a list of 0-3 normalised submissions, strongest first,
+// each with rank 1..n. Takes {"topics": [...]}, {"topic": null} (nothing to write),
+// or the 0.1.0 single-topic object. Throws a one-line Error naming the topic index.
+function validateSubmissions(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new Error('submit expects a JSON object {"topics": [{topic, summary, wiki_pages, notes, source_page_ids}, ...]} or {"topics": []}.');
+  }
+  if (!('topics' in input)) {
+    const one = validateSubmission(input);
+    return one === null ? [] : [{ ...one, rank: 1 }];
+  }
+  const list = input.topics;
+  if (!Array.isArray(list)) throw new Error('topics must be an array (strongest first, at most 3).');
+  if (list.length > LIMITS.topics_max) {
+    throw new Error(`topics has ${list.length} entries; submit at most ${LIMITS.topics_max} topics.`);
+  }
+  const subs = list.map((item, i) => {
+    let sub;
+    try {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('must be an object {topic, summary, wiki_pages, notes, source_page_ids}.');
+      if (item.topic === null || item.topic === undefined) throw new Error('topic must be a string (leave the topic out of the list instead of null).');
+      sub = validateSubmission(item);
+    } catch (e) {
+      throw new Error(`topics[${i}]: ${e.message}`);
+    }
+    return { ...sub, rank: i + 1 };
+  });
+  for (let i = 0; i < subs.length; i += 1) {
+    for (let j = 0; j < i; j += 1) {
+      if (subs[i].topic_slug === subs[j].topic_slug) {
+        throw new Error(`topics[${i}] is the same topic as topics[${j}] (duplicate slug ${subs[i].topic_slug}).`);
+      }
+      if (isSubArea(subs[i].topic_slug, subs[j].topic_slug)) {
+        throw new Error(`topics[${i}] and topics[${j}] overlap: one is a sub-area of the other; merge them into one topic.`);
+      }
+    }
+  }
+  return subs;
+}
+
+function rowItem(sub, now) {
+  const payload = {
+    topic: sub.topic,
+    topic_slug: sub.topic_slug,
+    summary: sub.summary,
+    wiki_pages: sub.wiki_pages,
+    notes: sub.notes,
+    source_page_ids: sub.source_page_ids,
+  };
+  if (sub.rank !== undefined) payload.rank = sub.rank;
+  payload.written_at = now;
+  payload.skill_version = SKILL_VERSION;
+  return { dedup_key: sub.topic_slug, status: 'pending', payload };
+}
+
+// Pure: validated submissions -> ONE POST /api/skill/data upsert body, one pending
+// row per topic in rank order. Upsert never deletes: rows not resent are kept.
+function buildBodyMany(subs, { now } = {}) {
+  const at = now || new Date().toISOString();
+  return { skill: SLUG, type: TYPE, merge: 'upsert', items: subs.map((s) => rowItem(s, at)) };
+}
+
 // Pure: a validated submission -> the POST /api/skill/data body (one pending row).
 function buildBody(sub, { now } = {}) {
-  return {
-    skill: SLUG,
-    type: TYPE,
-    merge: 'upsert',
-    items: [{
-      dedup_key: sub.topic_slug,
-      status: 'pending',
-      payload: {
-        topic: sub.topic,
-        topic_slug: sub.topic_slug,
-        summary: sub.summary,
-        wiki_pages: sub.wiki_pages,
-        notes: sub.notes,
-        source_page_ids: sub.source_page_ids,
-        written_at: now || new Date().toISOString(),
-        skill_version: SKILL_VERSION,
-      },
-    }],
-  };
+  return buildBodyMany([sub], { now });
 }
 
 module.exports = {
@@ -225,5 +287,8 @@ module.exports = {
   countSentences,
   findPersonalData,
   validateSubmission,
+  validateSubmissions,
+  isSubArea,
   buildBody,
+  buildBodyMany,
 };

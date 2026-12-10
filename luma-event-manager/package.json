@@ -1,6 +1,6 @@
 {
   "name": "luma-event-manager-otp",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Luma Event Manager — fork of mariovallereyes/luma-event-manager. Replaces cookie-paste with in-chat email + OTP via the platform's skill_credentials service.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

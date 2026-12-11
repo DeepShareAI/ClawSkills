@@ -155,6 +155,35 @@ luma/
 4. Test locally
 5. Submit PR
 
+## Release order
+
+The HiJavis store lists this skill as soon as its release tag (for example
+`luma-event-manager-v2.2.1`) exists. Its catalog entry in `hijavis-skills.json`
+sets `clawhub_stats: false`, because the ClawHub slug `luma-event-manager`
+belongs to the upstream author. A javis-server older than 0.6.6.10 drops that
+flag and shows the upstream author's stars, downloads and verdict on our card.
+
+So the order is fixed:
+
+1. Merge the catalog change to ClawSkills `main`.
+2. Deploy javis-server 0.6.6.10 or later and check it is live.
+3. Only then cut the `luma-event-manager-vX.Y.Z` release tag.
+
+Never cut the tag while production runs a javis-server older than 0.6.6.10.
+
+How this maps onto the Javis release tooling:
+
+- `/jv-wrapup` does not cut the `luma-event-manager-vX.Y.Z` tag for this skill.
+- `/jv-deploy` lists every catalog slug without a tag as a back-fill target
+  that runs before javis-server. While javis-server is older than 0.6.6.10, drop
+  that target with **Change the targets** and the reply
+  `skip clawskills:luma-event-manager: tag only after javis-server 0.6.6.10 is live`.
+  Quote that skip in `Decisions:` and run the javis-server precondition with
+  `ALLOW_UNTAGGED=1`.
+- Once javis-server 0.6.6.10 or later is live, publish `clawskills:luma-event-manager`
+  with `--no-clawhub`. The ClawHub slug belongs to the upstream author, so never
+  upload this fork to ClawHub.
+
 ## License
 
 MIT

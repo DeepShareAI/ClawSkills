@@ -47,11 +47,21 @@
     {
       "slug": "notebooklm-ingest",
       "folder": "notebooklm-ingest",
-      "default": false,
+      "default": true,
       "display_name": "NotebookLM Ingest",
       "summary": "Brings notes, reports and study guides from the NotebookLM notebooks you choose into your Javis wiki, on a schedule you set.",
       "creator": "samuel-wei",
       "license": "MIT-0"
+    },
+    {
+      "slug": "luma-event-manager",
+      "folder": "luma-event-manager",
+      "default": true,
+      "display_name": "Luma Event Manager",
+      "summary": "Finds Luma events by topic or place, RSVPs for you and shows your upcoming events once you connect your Luma account.",
+      "creator": "samuel-wei",
+      "license": "MIT",
+      "clawhub_stats": false
     }
   ]
 }

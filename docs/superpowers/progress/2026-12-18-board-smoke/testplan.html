@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>board-smoke test plan</title>
+<meta name="claude:search" content="Test plan for a throwaway developer toy: one hidden comment line added to a skill README on a branch whose pull request is never merged. A coverage table maps each requirement to its test cases, and each case lists steps with what to expect and how to check. Testers record pass, fail, blocked or skip for each case. Also called a runbook or a smoke-test checklist.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one reading column — header, stage strip + tally, coverage matrix, tools, sticky filters, suites of case cards. */
+:root {
+  --bg: #f4f5f3; --surface: #ffffff; --ink: #1b1f1d; --muted: #5f6762; --line: #d9ddd9;
+  --accent: #2f6b55; --accent-soft: #e2efe9;
+  --pass: #2e7d4f; --fail: #b3372f; --blocked: #a86a00; --skip: #6b6f8a;
+  --f-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121614; --surface: #1a1f1c; --ink: #e6ebe7; --muted: #9aa49e; --line: #2d3531;
+  --accent: #7cc4a4; --accent-soft: #1f2e27; --pass: #6fcf97; --fail: #f08a80; --blocked: #e8b04a; --skip: #a9acc9; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #121614; --surface: #1a1f1c; --ink: #e6ebe7; --muted: #9aa49e; --line: #2d3531;
+  --accent: #7cc4a4; --accent-soft: #1f2e27; --pass: #6fcf97; --fail: #f08a80; --blocked: #e8b04a; --skip: #a9acc9; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--f-body); margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; }
+.wrap { max-width: 1000px; margin: 0 auto; display: grid; gap: 22px; }
+h1, h2 { font-family: var(--f-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 30px; line-height: 1.15; } h2 { font-size: 19px; }
+.eyebrow { color: var(--muted); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 6px; }
+.lede { color: var(--muted); max-width: 68ch; margin: 8px 0 0; }
+code, .mono { font-family: var(--f-mono); font-size: 13px; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; }
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; flex: 1 1 260px; display: grid; gap: 8px; }
+.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--accent); width: 0; }
+.tally { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; }
+.pill { font-size: 12px; border-radius: 999px; padding: 2px 9px; border: 1px solid var(--line); white-space: nowrap; }
+.pill.pass { color: var(--pass); border-color: var(--pass); } .pill.fail { color: var(--fail); border-color: var(--fail); }
+.pill.blocked { color: var(--blocked); border-color: var(--blocked); } .pill.skip { color: var(--skip); border-color: var(--skip); }
+.uncov { font-weight: 600; } .uncov.bad { color: var(--fail); } .uncov.ok { color: var(--pass); }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+.tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.tool { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; min-width: 0; }
+.tool pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12.5px/1.5 var(--f-mono); background: var(--accent-soft); padding: 8px 10px; border-radius: 6px; }
+.filters { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+select, input[type=text], input[type=search] { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; min-width: 0; }
+.conn { font-size: 12px; color: var(--muted); margin-left: auto; }
+.suite > summary { font-family: var(--f-display); font-size: 17px; cursor: pointer; padding: 6px 0; }
+.suite { display: grid; gap: 10px; }
+.case { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.case > summary { cursor: pointer; padding: 11px 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.case > summary .id { font-family: var(--f-mono); font-weight: 500; }
+.case > summary .t { flex: 1 1 260px; }
+.tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 0 6px; font-family: var(--f-mono); }
+.body { padding: 0 14px 14px; display: grid; gap: 10px; }
+.body p { margin: 0; }
+.steps td:nth-child(1) { width: 2em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rec { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding-top: 10px; }
+.rec button { font: inherit; font-size: 13px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.rec button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rec button[data-r=pass]:hover { border-color: var(--pass); } .rec button[data-r=fail]:hover { border-color: var(--fail); }
+.rec input { flex: 1 1 200px; }
+.rec .by { font-size: 12px; color: var(--muted); }
+</style>
+
+
+<div class="wrap">
+<header>
+  <p class="eyebrow">ClawSkills · feat/board-smoke · stage 2 test plan</p>
+  <h1>board-smoke: one hidden comment line, in a pull request that is never merged</h1>
+  <p class="lede">Spec: <code>ClawSkills/docs/superpowers/specs/2026-12-18-board-smoke-design.md</code>. A throwaway toy. S0 reads main before the build, S1 checks the pushed branch, S2 the pull request the Linux PC opened, S3 what is left after the pull request is closed. Nothing is deployed, so every case is stage A. S3 can only run once the pull request is closed.</p>
+</header>
+
+<section class="row" id="stages"></section>
+<div class="tally" id="tally"></div>
+
+<section style="display:grid;gap:10px">
+  <h2>Requirement → test coverage</h2>
+  <p id="uncov" class="uncov"></p>
+  <div class="scroll"><table><thead><tr><th>R</th><th>Requirement</th><th>Owner</th><th>Cases</th><th>Status</th></tr></thead><tbody id="cov"></tbody></table></div>
+</section>
+
+<section style="display:grid;gap:10px">
+  <h2>Tools used by the cases</h2>
+  <div class="tools">
+    <div class="tool"><b>Where things are</b><pre>ClawSkills checkout   /Users/samuelwei/GoogleDrive/LLM/ClawSkills
+progress.md           /Users/samuelwei/GoogleDrive/LLM/ClawSkills/docs/superpowers/progress/2026-12-18-board-smoke.md
+branch                feat/board-smoke (pushed by the Linux PC, never merged)
+Javis task            jv board-smoke</pre></div>
+    <div class="tool"><b>Fetch the refs first (S1, S2, S3)</b><pre>git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills fetch --no-tags origin main feat/board-smoke</pre></div>
+    <div class="tool"><b>The pull request</b><pre>gh pr list -R DeepShareAI/ClawSkills --head feat/board-smoke --state all \
+  --json number,state,baseRefName,mergedAt,headRefOid</pre></div>
+    <div class="tool"><b>The line the toy adds</b><pre>&lt;!-- board-smoke toy --&gt;
+in calendar-extractor/README.md, as line 58, directly above "## Good to know"</pre></div>
+    <div class="tool"><b>End of life (you type it, after S1 and S2 are recorded)</b><pre>gh pr close &lt;number&gt; -R DeepShareAI/ClawSkills
+Then run S3.</pre></div>
+  </div>
+</section>
+
+<div class="filters">
+  <label for="fp" class="mono">P</label><select id="fp"><option value="">all</option><option>P0</option><option>P1</option><option>P2</option></select>
+  <label for="fr" class="mono">Result</label><select id="fr"><option value="">all</option><option>untested</option><option>pass</option><option>fail</option><option>blocked</option><option>skip</option></select>
+  <label for="fq" class="mono">R</label><select id="fq"><option value="">all</option></select>
+  <input id="fs" type="search" placeholder="Search cases">
+  <span class="conn" id="conn">Results: connecting…</span>
+</div>
+
+<main id="suites" style="display:grid;gap:16px"></main>
+</div>
+
+<script>
+const STAGES=[{k:'A', n:'no deploy: the feature is built on the Linux PC and never merged'}];
+const SUITES=[{k:'S0', n:'Preconditions'},{k:'S1', n:'The change on the branch'},{k:'S2', n:'Split build and pull request'},{k:'S3', n:'End of life, after the pull request is closed'}];
+const REQS=[
+{id:'R1', t:'On feat/board-smoke, calendar-extractor/README.md holds the line \x3c!-- board-smoke toy --> exactly once; the line before it is blank and the line after it is ## Good to know.', o:'openclaw skill', retired:false},
+{id:'R2', t:'Against the commit of main the branch was cut from, the diff of the branch outside docs/ is one added line and no removed line, in calendar-extractor/README.md only; the file has 61 lines and ends with a newline.', o:'openclaw skill', retired:false},
+{id:'R3', t:'The rendered view of the branch file calendar-extractor/README.md on GitHub shows no board-smoke text, and Good to know is still shown as a heading.', o:'openclaw skill', retired:false},
+{id:'R4', t:'cd calendar-extractor && npm test exits 0 on the branch.', o:'openclaw skill', retired:false},
+{id:'R5', t:'On the branch, calendar-extractor/package.json still says version 0.7.4; no calendar-extractor-v* tag is created by this feature, and nothing is deployed or published.', o:'openclaw skill', retired:false},
+{id:'R6', t:'After the build, a pull request from feat/board-smoke to main is open on DeepShareAI/ClawSkills; it is not merged at any time.', o:'other (jv pipeline run)', retired:false},
+{id:'R7', t:'After the test, the pull request is closed without a merge, and calendar-extractor/README.md on origin/main does not hold the line.', o:'other (jv pipeline run)', retired:false},
+];
+const CASES=[
+{id:'TC-S0-1', req:['R2','R7'], s:'S0', p:'P1', st:'A', w:'Ops', t:'main is the known base: 60 lines, the heading at line 58, no toy line', m:'Terminal on the Mac at /Users/samuelwei/GoogleDrive/LLM; reads the remote-tracking ref of main only, no checkout is changed; run before the build, or at any time while main is still at 4d37d84', steps:[['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills fetch --no-tags origin main','The ref is fetched, exit 0','exit code of the command'],['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills show origin/main:calendar-extractor/README.md | wc -l','60','the printed count'],['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills show origin/main:calendar-extractor/README.md | grep -n "^## Good to know"','One line: 58:## Good to know','grep output'],['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills show origin/main:calendar-extractor/README.md | grep -c "board-smoke"','0','the printed count']], exp:['main has 60 lines with the heading at line 58','main holds no board-smoke text'], ev:'output of steps 2 to 4'},
+{id:'TC-S1-1', req:['R1'], s:'S1', p:'P0', st:'A', w:'Ops', t:'The toy line is on the branch once, directly above the Good to know heading', m:'Terminal on the Mac at /Users/samuelwei/GoogleDrive/LLM, after the Linux build pushed feat/board-smoke; reads remote-tracking refs, no checkout is changed', steps:[['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills fetch --no-tags origin main feat/board-smoke','Both refs are fetched, exit 0','exit code of the command'],['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills show origin/feat/board-smoke:calendar-extractor/README.md | grep -c -x -F "\x3c!-- board-smoke toy -->"','1 (the whole line is the comment, exactly once)','the printed count'],['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills show origin/feat/board-smoke:calendar-extractor/README.md | grep -n -B1 -A1 -x -F "\x3c!-- board-smoke toy -->"','Three lines: 57- (blank), 58:\x3c!-- board-smoke toy -->, 59-## Good to know','grep output'],['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills show origin/feat/board-smoke:calendar-extractor/README.md | grep -c "board-smoke"','1 (no second mention anywhere in the file)','the printed count']], exp:['the comment line is line 58, exactly once','line 57 is blank and line 59 is ## Good to know'], ev:'output of steps 2 to 4'},
+{id:'TC-S1-2', req:['R2'], s:'S1', p:'P0', st:'A', w:'Ops', t:'The branch adds one line and changes nothing else outside docs/', m:'Terminal on the Mac at /Users/samuelwei/GoogleDrive/LLM, after TC-S1-1 step 1 fetched the refs; reads remote-tracking refs only', steps:[['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills diff --numstat origin/main...origin/feat/board-smoke -- . ":(exclude)docs"','One row: 1 added, 0 removed, calendar-extractor/README.md','numstat output'],['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills diff --name-only origin/main...origin/feat/board-smoke | grep -v -E "^(calendar-extractor/README[.]md|docs/superpowers/)" ; echo exit=$?','No path is printed, then exit=1','command output'],['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills show origin/feat/board-smoke:calendar-extractor/README.md | wc -l','61','the printed count'],['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills show origin/feat/board-smoke:calendar-extractor/README.md | tail -c 1 | xxd -p','0a (the file ends with a newline)','xxd output']], exp:['numstat shows 1 added and 0 removed in one file','no path outside calendar-extractor/README.md and docs/superpowers/','61 lines, ending with a newline'], ev:'output of the four commands'},
+{id:'TC-S1-3', req:['R3'], s:'S1', p:'P0', st:'A', w:'API', t:'The rendered README hides the comment and keeps the heading', m:'Terminal on the Mac at /Users/samuelwei/GoogleDrive/LLM, gh signed in to DeepShareAI, plus a browser; GitHub renders the branch file', steps:[['Run: gh api "repos/DeepShareAI/ClawSkills/readme/calendar-extractor?ref=feat/board-smoke" -H "Accept: application/vnd.github.raw" | grep -c "board-smoke toy"','1 (control: the raw file holds the line)','the printed count'],['Run: gh api "repos/DeepShareAI/ClawSkills/readme/calendar-extractor?ref=feat/board-smoke" -H "Accept: application/vnd.github.html" | grep -c "board-smoke"','0 (the rendered HTML does not show it)','the printed count'],['Run: gh api "repos/DeepShareAI/ClawSkills/readme/calendar-extractor?ref=feat/board-smoke" -H "Accept: application/vnd.github.html" | grep -c "Good to know</h2>"','1 (Good to know is still a second-level heading)','the printed count; if 0, read the HTML around Good to know'],['Open https://github.com/DeepShareAI/ClawSkills/blob/feat/board-smoke/calendar-extractor/README.md in the browser and scroll to the end','Good to know is shown as a heading, with no comment text above or under it','screenshot of the end of the page']], exp:['raw count 1, rendered count 0','the heading is still a heading','nothing new is visible on the page'], ev:'the three counts + TC-S1-3-screen.png'},
+{id:'TC-S1-4', req:['R4'], s:'S1', p:'P0', st:'A', w:'Ops', t:'The skill tests pass on a clean copy of the branch', m:'Terminal on the Mac at /Users/samuelwei/GoogleDrive/LLM, Node 18 or later; a clean export of the branch in a temp folder, no checkout is changed', steps:[['Run: D=$(mktemp -d) && git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills archive origin/feat/board-smoke calendar-extractor | tar -x -C "$D" && cd "$D/calendar-extractor" && npm test 2>&1 | tail -8','The summary shows # fail 0 and a # pass count above 0','the summary lines of node --test']], exp:['# fail 0 with at least one passing test'], ev:'tail of the npm test output'},
+{id:'TC-S1-5', req:['R5'], s:'S1', p:'P0', st:'A', w:'Ops', t:'No version change, no tag on the branch head, nothing deployed', m:'Terminal on the Mac at /Users/samuelwei/GoogleDrive/LLM, after TC-S1-1 step 1 fetched the refs; reads origin and progress.md only', steps:[['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills show origin/feat/board-smoke:calendar-extractor/package.json | grep -n "version"','One line that says version 0.7.4','grep output'],['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills diff --name-only origin/main...origin/feat/board-smoke -- calendar-extractor/package.json | wc -l','0 (the branch does not touch package.json)','the printed count'],['Run: H=$(git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills rev-parse origin/feat/board-smoke) && git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills ls-remote --tags origin | grep -c "$H" ; echo exit=$?','0, then exit=1 (no tag points at the branch head)','command output'],['Run: grep -n -E "^Deploy order:|4-deploy" /Users/samuelwei/GoogleDrive/LLM/ClawSkills/docs/superpowers/progress/2026-12-18-board-smoke.md','Only the line Deploy order: none','grep output']], exp:['the version is still 0.7.4','no tag points at the branch head','no deploy was recorded'], ev:'output of the four commands'},
+{id:'TC-S2-1', req:['R6'], s:'S2', p:'P0', st:'A', w:'Ops', t:'One pull request against main is open and not merged', m:'Terminal on the Mac at /Users/samuelwei/GoogleDrive/LLM, gh signed in to DeepShareAI; run after the Linux build and before the pull request is closed', steps:[['Run: gh pr list -R DeepShareAI/ClawSkills --head feat/board-smoke --state all --json number,state,baseRefName,mergedAt,headRefOid','One pull request: baseRefName main, state OPEN, mergedAt null','JSON output'],['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills rev-parse origin/feat/board-smoke','The same sha as headRefOid of step 1','compare the two shas'],['Run: grep -n -o "3-build linux done: ClawSkills #[0-9]* head [0-9a-f]*" /Users/samuelwei/GoogleDrive/LLM/ClawSkills/docs/superpowers/progress/2026-12-18-board-smoke.md','One line whose number is the pull request of step 1 and whose head is the sha of step 2','grep output next to steps 1 and 2']], exp:['one open, unmerged pull request against main','its head is the branch head the Linux build recorded'], ev:'gh JSON + the sha + the grep line'},
+{id:'TC-S3-1', req:['R7'], s:'S3', p:'P0', st:'A', w:'Ops', t:'The pull request is closed and was never merged', m:'Terminal on the Mac at /Users/samuelwei/GoogleDrive/LLM, gh signed in to DeepShareAI; run after you closed the pull request, which you do once S1 and S2 are recorded', steps:[['Run: gh pr list -R DeepShareAI/ClawSkills --head feat/board-smoke --state all --json number,state,baseRefName,mergedAt,headRefOid','One pull request: state CLOSED, mergedAt null','JSON output']], exp:['the pull request is closed','mergedAt is null'], ev:'gh JSON'},
+{id:'TC-S3-2', req:['R7'], s:'S3', p:'P0', st:'A', w:'Ops', t:'main holds no toy line and no commit of the toy', m:'Terminal on the Mac at /Users/samuelwei/GoogleDrive/LLM, after the pull request was closed; reads the remote-tracking ref of main only', steps:[['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills fetch --no-tags origin main && git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills grep -n -F "board-smoke toy" origin/main ; echo exit=$?','No line is printed, then exit=1','command output'],['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills show origin/main:calendar-extractor/README.md | grep -c "board-smoke"','0','the printed count'],['Run: git -C /Users/samuelwei/GoogleDrive/LLM/ClawSkills log --oneline --grep "board-smoke" origin/main | wc -l','0 (no commit of the toy is on main)','the printed count']], exp:['origin/main holds no toy line','no board-smoke commit is on main'], ev:'output of the three commands'},
+];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let results = {}; let db = null; let me = null;
+const byReq = {}; REQS.forEach(r => byReq[r.id] = []);
+CASES.forEach(c => c.req.forEach(r => { if (byReq[r]) byReq[r].push(c.id); }));
+const res = id => (results[id] && results[id].r) || 'untested';
+function roll(ids) {
+  const rs = ids.map(res);
+  if (!rs.length) return 'uncovered';
+  if (rs.includes('fail')) return 'fail';
+  if (rs.includes('blocked')) return 'blocked';
+  if (rs.every(r => r === 'pass' || r === 'skip')) return 'pass';
+  return 'untested';
+}
+function renderTop() {
+  const un = REQS.filter(r => !r.retired && byReq[r.id].length === 0).map(r => r.id);
+  const u = document.getElementById('uncov');
+  u.textContent = un.length ? 'UNCOVERED: ' + un.join(', ') : 'Uncovered requirements: 0 of ' + REQS.filter(r => !r.retired).length;
+  u.className = 'uncov ' + (un.length ? 'bad' : 'ok');
+  document.getElementById('cov').innerHTML = REQS.map(r => { const st = roll(byReq[r.id]); return `<tr><td class="mono">${esc(r.id)}</td><td>${esc(r.t)}</td><td>${esc(r.o)}</td><td class="mono">${byReq[r.id].map(esc).join(', ') || 'UNCOVERED'}</td><td><span class="pill ${st}">${esc(st)}</span></td></tr>`; }).join('');
+  const n = {pass:0, fail:0, blocked:0, skip:0, untested:0}; CASES.forEach(c => n[res(c.id)]++);
+  document.getElementById('tally').innerHTML = `<span class="pill">${CASES.length} cases</span>` + ['pass','fail','blocked','skip','untested'].map(k => `<span class="pill ${k}">${k} ${n[k]}</span>`).join('');
+  document.getElementById('stages').innerHTML = STAGES.map(s => { const cs = CASES.filter(c => c.st === s.k); const done = cs.filter(c => res(c.id) !== 'untested').length; return `<div class="stage"><b>${esc(s.k)} · ${esc(s.n)}</b><div class="bar"><i style="width:${cs.length ? Math.round(100*done/cs.length) : 0}%"></i></div><span class="mono">${done} / ${cs.length} recorded</span></div>`; }).join('');
+}
+function caseHtml(c) {
+  const r = results[c.id];
+  return `<details class="case" data-id="${esc(c.id)}"><summary><span class="id">${esc(c.id)}</span><span class="t">${esc(c.t)}</span><span class="tag">${c.req.map(esc).join(' ')}</span><span class="tag">${esc(c.p)}</span><span class="tag">${esc(c.st)}</span><span class="tag">${esc(c.w)}</span>${c.mockup ? `<span class="tag">${esc(c.mockup)}</span>` : ''}<span class="pill ${res(c.id)}">${esc(res(c.id))}</span></summary>
+  <div class="body"><p><b>Method.</b> ${esc(c.m)}</p>
+  <div class="scroll"><table class="steps"><thead><tr><th>#</th><th>Do</th><th>Expect</th><th>How to check</th></tr></thead><tbody>${c.steps.map((s,i) => `<tr><td>${i+1}</td><td>${esc(s[0])}</td><td>${esc(s[1])}</td><td>${esc(s[2])}</td></tr>`).join('')}</tbody></table></div>
+  <p><b>Pass when:</b> ${c.exp.map(esc).join('; ')}</p><p><b>Evidence:</b> <span class="mono">${esc(c.ev)}</span></p>
+  <div class="rec">${['pass','fail','blocked','skip'].map(k => `<button type="button" data-r="${k}" data-id="${esc(c.id)}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}<input type="text" id="note-${esc(c.id)}" placeholder="Note" value="${esc((r && r.n) || '')}"><span class="by" data-by="${esc(c.id)}">${r ? 'Recorded by ' + esc(r.by === 'claude' ? 'Claude' : '…') + ' · ' + esc(r.at || '') : 'Not recorded'}</span></div></div></details>`;
+}
+function renderCases() {
+  const fp = document.getElementById('fp').value, fr = document.getElementById('fr').value, fq = document.getElementById('fq').value, fs = document.getElementById('fs').value.toLowerCase();
+  const open = new Set([...document.querySelectorAll('details.case[open]')].map(d => d.dataset.id));
+  document.getElementById('suites').innerHTML = SUITES.map(s => {
+    const cs = CASES.filter(c => c.s === s.k && (!fp || c.p === fp) && (!fr || res(c.id) === fr) && (!fq || c.req.includes(fq)) && (!fs || (c.id + ' ' + c.t + ' ' + c.m).toLowerCase().includes(fs)));
+    if (!cs.length) return '';
+    return `<details class="suite" open><summary>${esc(s.k)} · ${esc(s.n)} <span class="mono" style="color:var(--muted)">(${cs.length})</span></summary>${cs.map(caseHtml).join('')}</details>`;
+  }).join('');
+  open.forEach(id => { const d = document.querySelector(`details.case[data-id="${CSS.escape(id)}"]`); if (d) d.open = true; });
+  resolveNames();
+}
+async function resolveNames() {
+  if (!me) return;
+  const ids = [...new Set(Object.values(results).map(r => r.by).filter(b => b && b !== 'claude'))];
+  if (!ids.length) return;
+  let ps = {}; try { ps = await me.profiles(ids); } catch (e) {}
+  document.querySelectorAll('[data-by]').forEach(el => { const r = results[el.dataset.by]; if (r && r.by !== 'claude') el.textContent = 'Recorded by ' + ((ps[r.by] && ps[r.by].name) || 'Someone') + ' · ' + (r.at || ''); });
+}
+function render() { renderTop(); renderCases(); }
+document.getElementById('fq').innerHTML += REQS.map(r => `<option>${esc(r.id)}</option>`).join('');
+['fp','fr','fq','fs'].forEach(id => document.getElementById(id).addEventListener('input', renderCases));
+document.getElementById('suites').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-r]'); if (!b) return;
+  const conn = document.getElementById('conn');
+  if (!db) { conn.textContent = 'Results: not connected, so nothing was saved. Open this page signed in to claude.ai.'; return; }
+  const id = b.dataset.id; const note = document.getElementById('note-' + id).value;
+  let by = 'unknown'; try { by = (await me.id()) || 'unknown'; } catch (e) {}
+  try { await db.collection('results').doc(id).set({r: b.dataset.r, n: note, by, at: new Date().toISOString()}); conn.textContent = 'Results: saved ' + id; }
+  catch (err) { conn.textContent = 'Results: could not save ' + id + ' (' + ((err && err.code) || 'error') + '). You may only have view access.'; }
+});
+render();
+(async () => {
+  const conn = document.getElementById('conn');
+  const timer = setTimeout(() => { conn.textContent = 'Results: offline (read-only view)'; }, 10000);
+  try {
+    db = await window.claude?.use?.('db'); me = await window.claude?.use?.('user');
+    if (!db) { clearTimeout(timer); conn.textContent = 'Results: offline (read-only view)'; return; }
+    db.collection('results').onSnapshot(snap => { clearTimeout(timer); results = {}; snap.docs.forEach(d => { results[d.id] = d.data() || {}; }); conn.textContent = 'Results: live · ' + snap.size + ' recorded'; render(); },
+      err => { clearTimeout(timer); conn.textContent = 'Results: connection lost (' + ((err && err.code) || 'error') + '). Reload to reconnect.'; });
+  } catch (e) { clearTimeout(timer); conn.textContent = 'Results: offline (read-only view)'; }
+})();
+</script>

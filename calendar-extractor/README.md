@@ -55,6 +55,7 @@ Want it to come to you? Ask HiJavis to send a summary on a schedule. By default 
 - **After a conference:** all those verbal plans land in one neat list.
 - **The family hub:** "dentist Thursday" and "soccer practice moved to 5" stay organized so nobody forgets.
 
+<!-- board-smoke toy -->
 ## Good to know
 
 For scheduled summaries to arrive on time, keep the HiJavis app open and running. If it's fully closed, a summary may wait until you reopen the app. Asking for your meetings on the spot works anytime.

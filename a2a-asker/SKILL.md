@@ -269,9 +269,15 @@ Keep the labels on your side only; they feed the turn report (Reporting below).
 ### Quotes
 
 When a question needs your person's own words and `quote_available` is true,
-call `ask_javis` with intent `quote`. While its status is `pending`, tell the
-peer that the owner must allow it first. Send the quote text only when a later
-call returns status `allowed`; on `kept`, say it stays private.
+call `ask_javis` with intent `quote`. The `pending` answer carries a
+`quote_id`: keep it, and pass that `quote_id` on every later quote call for
+that quote. A quote call without `quote_id` asks for a new quote and never returns an allowed text:
+it raises a new quote card for the owner, also after the earlier quote was kept,
+timed out or delivered. While its status is `pending`, tell the peer that the owner must
+allow it first. Send the quote text only when a later call returns
+status `allowed`; on `kept` (also after the 24 h timeout), say it stays private and do not ask again. On `unavailable` there is
+no quote to offer: say so and go on. On `delivered` the quote was already handed over:
+do not send it again.
 
 ### Reporting
 

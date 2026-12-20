@@ -328,3 +328,44 @@ test('F79 R5 TC-S1-14 a2a-asker: a driver that stopped asking keeps sending turn
   assert.match(s, /replying side (?:can only|only) (?:reply|answer)|replier cannot send/i, 'explains why the driver must keep sending');
   assert.match(s, /answers? (?:the|its|that) (?:replier's|other side's|last) question/i);
 });
+
+// fix6 contract N1 (task decision D62): the quote flow names quote_id and every
+// status the quote call returns (javis_mcp talk_hop hidden arg quote_id; the
+// server fallback in app/services/a2a_match/talk_prompt.py says the same).
+function quotesSection() {
+  const s = rawSection('Two-way talk');
+  const i = s.indexOf('### Quotes');
+  if (i < 0) return '';
+  const rest = s.slice(i + '### Quotes'.length);
+  const j = rest.search(/^###\s/m);
+  return j < 0 ? rest : rest.slice(0, j);
+}
+
+test('fix6 N1 R4 a2a-asker: Quotes says the pending answer carries quote_id and the agent passes it on every later quote call', () => {
+  const q = quotesSection();
+  assert.ok(q.trim().length > 0, '### Quotes exists inside Two-way talk');
+  assert.match(q, /`pending`[\s\S]{0,200}`quote_id`/, 'the pending answer carries quote_id');
+  assert.match(q, /keep (?:the |that |its )?`quote_id`|keep it/i, 'the agent keeps quote_id');
+  assert.match(q, /(?:pass|send|give)[^.]*`quote_id`[^.]*every later[^.]*quote|every later[^.]*quote[^.]*`quote_id`/i,
+    'quote_id passed on every later quote call for that quote');
+  assert.match(q, /status `allowed`/, 'send the text only on allowed');
+  assert.match(q, /`kept`/, 'kept stays private');
+});
+
+test('fix6 N1 R4 a2a-asker: Quotes names the statuses unavailable and delivered', () => {
+  const q = quotesSection();
+  assert.match(q, /`unavailable`[^.]*no quote/i, 'unavailable: no quote to offer');
+  assert.match(q, /`delivered`[^.]*already[^.]*(?:handed over|sent|delivered)/i, 'delivered: already handed over');
+  assert.match(q, /`delivered`[^.]*(?:do not|never|don't) send (?:it )?again/i, 'delivered: do not send again');
+});
+
+test('fix6 N1 R4 a2a-asker: Quotes says a quote call without quote_id asks for a new quote and never returns an allowed text', () => {
+  const q = quotesSection();
+  assert.match(q, /(?:call|quote call)[^.]*without (?:a |its |the )?`quote_id`[^.]*asks? for a new quote/i,
+    'a quote call without quote_id asks for a new quote');
+  assert.match(q, /without (?:a |its |the )?`quote_id`[^.]*never returns? (?:an |the )?allowed text/i,
+    'a quote call without quote_id never returns an allowed text');
+  assert.match(q, /`kept`[^.]*stays private[^.]*(?:do not|don't|never) ask (?:for it )?again/i,
+    'kept: stays private, do not ask again');
+  assert.match(q, /`unavailable`[^.]*no quote[^.]*say so and go on/i, 'unavailable: say so and go on');
+});

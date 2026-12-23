@@ -60,9 +60,9 @@ test('R16 TC-S2-3 a2a-asker: front matter name equals the folder, delivered by t
   assert.match(desc, /never installed/i, 'description says it is never installed');
 });
 
-test('R16 R18 TC-S2-3 a2a-asker: package.json is a2a-asker 0.2.0 with node --test', () => {
+test('R16 R18 TC-S2-3 a2a-asker: package.json is a2a-asker 0.2.1 with node --test', () => {
   assert.equal(PKG.name, 'a2a-asker');
-  assert.equal(PKG.version, '0.2.0');
+  assert.equal(PKG.version, '0.2.1');
   assert.equal(PKG.scripts && PKG.scripts.test, 'node --test');
 });
 
@@ -325,7 +325,8 @@ test('F78 R5 R6 TC-S2-9 a2a-asker: an end answered status running keeps the side
 test('F79 R5 TC-S1-14 a2a-asker: a driver that stopped asking keeps sending turns that answer the replier', () => {
   const s = rawSection('Two-way talk');
   assert.match(s, /driver[^.]*(?:below 0\.2|stops asking|stopped asking)[^.]*keeps? (?:sending|driving)/i);
-  assert.match(s, /replying side (?:can only|only) (?:reply|answer)|replier cannot send/i, 'explains why the driver must keep sending');
+  // R14 (0.2.1): the link is open both ways, so the replier sends its own turns too.
+  assert.match(s, /each side\s+sends\s+its\s+own\s+turns/i, 'both sides send their own turns');
   assert.match(s, /answers? (?:the|its|that) (?:replier's|other side's|last) question/i);
 });
 

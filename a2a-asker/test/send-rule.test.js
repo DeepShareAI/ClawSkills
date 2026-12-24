@@ -1,8 +1,8 @@
 'use strict';
 // a2a-asker — review finding F94 (fix-up 2; R5, R10): the Two-way talk
 // section is the talker's AGENTS.md with javis-server's SEND_RULES appended
-// (app/services/a2a_match/talk_prompt.agents_md). SEND_RULES says the driver
-// sends each turn with the message tool to a2a:<conversation peer>. The section
+// (app/services/a2a_match/talk_prompt.agents_md). SEND_RULES says each side sends
+// its turns with the message tool to a2a:<conversation peer>. The section
 // must not contradict that by calling ask_javis the agent's only tool, and its
 // Driver loop step that sends a turn must name the message tool and the target.
 // Run: node --test (in this folder).
@@ -57,8 +57,9 @@ test('F94 R5 R10 a2a-asker: Driver loop step 2 sends the turn with the message t
   assert.match(step2, /a2a:/, 'step 2 names the target');
 });
 
-test('F94 R5 a2a-asker: the replying side never sends with the message tool', () => {
+test('F94 R5 R14 a2a-asker: the replying side sends its one turn with the message tool', () => {
   const s = section('Two-way talk');
   const rep = s.slice(s.indexOf('### Replying side'), s.indexOf('### Stop rules'));
-  assert.match(rep, /never (?:send|use) [^.]*message tool|message tool[^.]*never/i, 'replier answers in its reply');
+  assert.match(rep, /send\s+exactly\s+one\s+turn[^.]*message\s+tool[^.]*`a2a:<conversation_id>`/i, 'one turn, message tool, a2a target');
+  assert.doesNotMatch(rep, /never\s+(?:send|use)\s[^.]*message\s+tool/i, 'no ban on the message tool');
 });

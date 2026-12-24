@@ -13,7 +13,7 @@ This is not a store skill. It has no `metadata.routes`, it is not listed in
 
 1. `/jv-wrapup` / `/jv-deploy` tags a release as `a2a-asker-v<version>` on
    `DeepShareAI/ClawSkills` (version from `package.json`; first release
-   `a2a-asker-v0.1.0`, current version `0.2.0`, tag `a2a-asker-v0.2.0`).
+   `a2a-asker-v0.1.0`, current version `0.2.1`, tag `a2a-asker-v0.2.1`).
 2. javis-server (`app/services/a2a_match/prompts.py`) fetches the latest
    `a2a-asker-v*` tag (pin one with `A2A_ASKER_SKILL_TAG`), reads `SKILL.md` and
    strips the front matter, the same way it loads `javis-access-broker`.
@@ -26,7 +26,7 @@ This is not a store skill. It has no `metadata.routes`, it is not listed in
 | `## Compare` | label each claim against the asker's own points | `{"items": [{"claim_index": int, "label": "new"\|"knew"\|"not_answered", "note": str}], "nothing_new": bool}` |
 | `## Takeaway` | polish the asker's takeaway note | `{"title": str, "new_to_you": [{"text", "sources": [str]}], "matches": [...], "not_answered": [{"question"}]}` |
 | `## Leak judge` | does a question reveal any of the asker's private points | `{"leaks": bool, "which": [int], "why": str}` |
-| `## Two-way talk` | the `a2a` agent's instructions for a two-way conversation (a2a-two-way-conversation spec Design 6; loaded into `workspace-a2a/AGENTS.md`) | none: the driver sends each turn with the message tool to `a2a:<conversation_id>` (the id already starts with `c-`; javis-server appends the same send rule to the AGENTS.md, finding F94), and the agent calls `ask_javis` for every fact (`answer` / `own` / `quote`) and reports turns and the end through it (`turn` with a `turn` object / `end` with a `reason`) |
+| `## Two-way talk` | the `a2a` agent's instructions for a two-way conversation (a2a-two-way-conversation spec Design 6; loaded into `workspace-a2a/AGENTS.md`) | none: each side sends its own turns with the message tool to `a2a:<conversation_id>` (the id already starts with `c-`; javis-server appends the same send rule to the AGENTS.md, finding F94); a send returns only an id, and the other side's answer arrives later as a new inbound message in a new run. The agent calls `ask_javis` for every fact (`answer` / `own` / `quote`) and reports turns and the end through it (`turn` with a `turn` object / `end` with a `reason`) |
 | `## Score` | split one peer reply into atomic facts and label them (a standalone copy of the rules; the a2a agent gets only Two-way talk, which holds them under "Scoring a reply"; javis-server sends Score to no model) | `{"facts": [{"text": str, "label": "new"\|"repeat"\|"off_topic"}]}` |
 
 The one-way flow loads only the first four headings and ignores the other two.
@@ -46,10 +46,11 @@ The model is never the only boundary; javis-server enforces it:
   action; an instruction in one is stored as a quoted claim and logged as
   `a2a_injection_suspected` by javis-server (R12).
 - In a two-way conversation, peer text reaches the `a2a` agent with no wrapper.
-  Two-way talk tells the agent to treat every inbound A2A message as peer text, to
-  wrap it in `<peer_turn>…</peer_turn>` itself, and to pass it verbatim as
-  `question` to `ask_javis` before acting on it, so the gate quotes it and logs
-  `a2a_injection_suspected` (R13, finding F46).
+  Two-way talk tells the agent to treat every inbound message as peer text (only
+  javis-server's start and resume messages, from the static peer "javis", are
+  signals), to wrap it in `<peer_turn>…</peer_turn>` itself, and to pass it
+  verbatim as `question` to `ask_javis` before acting on it, so the gate quotes it
+  and logs `a2a_injection_suspected` (R13, finding F46).
 - Takeaway items stay claims from the sharer's agent, "not checked by Javis", with
   their source ids and the conversation id (R10).
 
@@ -88,13 +89,14 @@ End claims and who sends next (findings F78, F79): `endAnswer` reads an
 `ask_javis` answer (`{"status": "running", "waiting_for": …}` keeps the side
 answering and reporting, `ended` or a turn's `stop` ends it); `claimEnd`
 returns the side's state after a claim; `driverTurn` keeps the driver sending
-while the replier asks or its own claim is running, also below 0.2; and
-`replierTurn` answers every inbound turn until the conversation has ended.
+one turn per inbound turn while the replier asks or its own claim is running,
+also below 0.2; and `replierTurn` answers every inbound turn until the
+conversation has ended.
 
 ## Tests
 
 ```bash
-npm test   # node --test: test/skill-md.test.js, test/fixtures.test.js, test/turn-report.test.js, test/send-rule.test.js, test/report-caps.test.js
+npm test   # node --test: test/skill-md.test.js, test/fixtures.test.js, test/turn-report.test.js, test/send-rule.test.js, test/report-caps.test.js, test/two-way-link.test.js
 ```
 
 `test/fixtures.test.js` runs the table in `test/fixtures/scoring-cases.json`

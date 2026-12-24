@@ -125,7 +125,7 @@ test('R5 R6 R2 TC-S1-14 parity: SKILL.md states the same rules as talk.js', () =
 });
 
 // Self-repair round 3 (review findings F78, F79; R5, R6; TC-S1-14, TC-S2-9).
-// A one-way link: the driver sends, the replier answers inside its reply only.
+// A two-way link: each side sends one turn per inbound turn, the driver first.
 // Plays turns until the conversation ends or nobody sends.
 function converse({ driver, replier, replierLearns = () => ['new'], driverLearns = () => ['repeat'], maxTurns = 30 }) {
   let d = talk.newSide(driver);

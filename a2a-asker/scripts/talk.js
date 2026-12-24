@@ -301,9 +301,9 @@ function claimEnd(state, reason, res) {
   return { ...state, endClaim: reason, ended: false, asking: false, answering: true, waitingFor: a.waitingFor };
 }
 
-// The driver (the side that opened the one-way link) decides its next turn.
-// The replier can only reply inside a task result, so the driver keeps sending
-// while the replier asks (answering its question even when the driver itself
+// The driver (the side that started the talk) decides its next turn. Each side
+// sends its own turns, one per inbound turn, so the driver keeps sending while
+// the replier asks (answering its question even when the driver itself
 // stopped asking) and while its own end claim is running (a short note, so the
 // other side gets a turn to claim the end too). Nothing to send and no claim
 // yet: claim the end instead of going silent.

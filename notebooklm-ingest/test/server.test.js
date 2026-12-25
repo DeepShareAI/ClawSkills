@@ -518,13 +518,20 @@ test('a wedged javis-server is a network_error, not a hang', async () => {
     });
   };
 
-  const out = await srv.postJson('/x', {}, { fetch: wedged, token: 't', timeoutMs: 25 });
+  // The bound's own timer is unref'd and this fake holds no socket, so without a
+  // ref'd timer the event loop empties and Node ends the run before the bound fires.
+  const keepAlive = setInterval(() => {}, 1000);
+  try {
+    const out = await srv.postJson('/x', {}, { fetch: wedged, token: 't', timeoutMs: 25 });
 
-  assert.equal(out.error, 'network_error', 'a timeout is an unreachable server, not a new code to handle');
-  assert.match(out.detail, /timed out/);
-  assert.match(srv.describeRefusal(out).next, /nothing was written/);
-  assert.ok(signal instanceof AbortSignal, 'the bound travels with the request');
-  assert.equal(signal.aborted, true);
+    assert.equal(out.error, 'network_error', 'a timeout is an unreachable server, not a new code to handle');
+    assert.match(out.detail, /timed out/);
+    assert.match(srv.describeRefusal(out).next, /nothing was written/);
+    assert.ok(signal instanceof AbortSignal, 'the bound travels with the request');
+    assert.equal(signal.aborted, true);
+  } finally {
+    clearInterval(keepAlive);
+  }
 });
 
 test('the bound is on the shared transport, so every caller has one', async () => {

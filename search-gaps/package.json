@@ -1,0 +1,21 @@
+{
+  "name": "search-gaps",
+  "version": "0.1.0",
+  "description": "Keep one wiki page of the searches that found nothing in the user's Javis. Once a day it sends javis-server its rules (the last 30 days, two search tools) with the container's gateway token; javis-server reads the user's own failed searches and rewrites or removes the page. The search words never reach this container: the script prints counts only. Triggers: 'update my search gaps', 'refresh my search gaps page', '更新我的搜索缺口'.",
+  "keywords": [
+    "update my search gaps",
+    "refresh my search gaps page",
+    "search gaps",
+    "更新我的搜索缺口",
+    "wiki"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "run": "node scripts/search-gaps.js run",
+    "schedule": "node scripts/search-gaps.js schedule",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

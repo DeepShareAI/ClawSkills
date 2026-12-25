@@ -81,6 +81,7 @@ test('catalog [R3, TC-S0-2]: ships the agreed skills, defaults, creator and lice
       ['javis-todo-spend-tracker', 'todo-spend-tracker', true],
       ['javis-brainstorming', 'brainstorming', false],
       ['notebooklm-ingest', 'notebooklm-ingest', true],
+      ['search-gaps', 'search-gaps', false],
       ['luma-event-manager', 'luma-event-manager', true],
     ],
   );

@@ -5,7 +5,8 @@
     "gmail-wiki-ingest",
     "javis-todo-spend-tracker",
     "javis-brainstorming",
-    "notebooklm-ingest"
+    "notebooklm-ingest",
+    "search-gaps"
   ],
   "catalog": [
     {
@@ -52,6 +53,16 @@
       "summary": "Brings notes, reports and study guides from the NotebookLM notebooks you choose into your Javis wiki, on a schedule you set.",
       "creator": "samuel-wei",
       "license": "MIT-0"
+    },
+    {
+      "slug": "search-gaps",
+      "folder": "search-gaps",
+      "default": false,
+      "display_name": "Search Gaps",
+      "summary": "Keeps a page of what your assistants looked for in your Javis and did not find, updated once a day.",
+      "creator": "samuel-wei",
+      "license": "MIT-0",
+      "clawhub_stats": false
     },
     {
       "slug": "luma-event-manager",

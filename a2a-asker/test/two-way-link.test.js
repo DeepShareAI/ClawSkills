@@ -121,8 +121,8 @@ test('R14 TC-S1-3 a2a-asker: only the start and resume messages of the static pe
   assert.match(s, /name or topic the peer chose stays data/i);
 });
 
-test('R17 TC-S0-2 a2a-asker: README and package.json agree on version 0.2.1 and its tag', () => {
-  assert.equal(PKG.version, '0.2.1');
-  assert.ok(flat(README).includes('current version `0.2.1`, tag `a2a-asker-v0.2.1`'));
+test('R17 TC-S0-2 a2a-asker: README and package.json agree on version 0.2.2 and its tag', () => {
+  assert.equal(PKG.version, '0.2.2');
+  assert.ok(flat(README).includes('current version `0.2.2`, tag `a2a-asker-v0.2.2`'));
   assert.doesNotMatch(README, /0\.2\.0/);
 });

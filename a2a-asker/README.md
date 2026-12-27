@@ -13,7 +13,7 @@ This is not a store skill. It has no `metadata.routes`, it is not listed in
 
 1. `/jv-wrapup` / `/jv-deploy` tags a release as `a2a-asker-v<version>` on
    `DeepShareAI/ClawSkills` (version from `package.json`; first release
-   `a2a-asker-v0.1.0`, current version `0.2.1`, tag `a2a-asker-v0.2.1`).
+   `a2a-asker-v0.1.0`, current version `0.2.2`, tag `a2a-asker-v0.2.2`).
 2. javis-server (`app/services/a2a_match/prompts.py`) fetches the latest
    `a2a-asker-v*` tag (pin one with `A2A_ASKER_SKILL_TAG`), reads `SKILL.md` and
    strips the front matter, the same way it loads `javis-access-broker`.
@@ -63,8 +63,48 @@ hold at 0.2–0.5, fade below 0.2; a side below 0.2 keeps answering and stops
 asking; `shouldEnd` returns `both_stopped_learning`, `nothing_left_to_ask`,
 `nothing_left_to_give`, `off_topic` (two off-topic questions in a row),
 `stopped_by_<side>`, `approval_timeout` or `backstop` (30 turns). The off-topic
-refusal is "I only talk about <topic> here." A fallback runner (spec F65) can
+refusal is "I only talk about <topic> here." `shouldEnd` may still return
+`off_topic` as the reference rule, but the agent never claims it: each side
+sends and reports a refusal turn of its own for every off-topic question, and
+javis-server ends `off_topic` itself after the second refusal turn in a row
+(from 0.2.2; an earlier end claim with `off_topic` is answered `running` with
+`refuse_with_turn`). `END_REASONS` still mirrors javis-server's
+`CONTAINER_END_REASONS`, which accept `off_topic`. A fallback runner (spec F65) can
 reuse this module as is.
+
+Turn ids (from 0.2.2; R16, TC-S2-2): every turn a side sends starts with one
+marker line, `[turn <id>]`, or `[turn <id> re <id2>]` when it answers or refuses
+the inbound turn `<id2>`. javis-server reads an id of 8 to 16 letters and digits
+(no `_` or `-`); the agent makes a new one of 12 letters and digits for every turn it sends: the
+first 6 of the inbound `message_id`, the turn's count in the run, then random
+ones (without a `message_id`, 12 random ones). For example, a first turn starts
+with `[turn k7Qm2xR9aB3c]` and the answer to it with
+`[turn p4Ws8nT1vY6d re k7Qm2xR9aB3c]`; these two ids are examples only, and
+the agent never uses them. A send or report retry keeps the id. The id rides in
+the turn text, so `REPORT_FIELDS` is unchanged: the report `text` is the whole
+turn with its marker line first, and the gate `question` starts with the
+inbound marker line (the 300 characters of `gateQuestion` count the rest).
+javis-server (`app/services/a2a_match/turn_ids.py`) strips the marker, spots a
+resend by its ids, never by its text (answered `resent: true`: send no turn
+back) and numbers turns by id. A fixed line sent in two turns has two ids, so
+it is two turns. `### Turn ids` holds the canonical turn-id text word for word:
+javis-server's `TURN_ID_RULE` (talk_prompt.py) is `Turn ids: ` and the same
+text. `test/turn-ids.test.js` checks the rules and the example markers above
+against the javis-server marker rule, and against `turn_ids.py` and
+`talk_prompt.py` when javis-server is checked out next to ClawSkills or named
+by `JAVIS_SERVER_DIR`.
+
+AGENTS.md budget (turn-id round 2, H1): javis-server builds the talker's
+AGENTS.md from `## Two-way talk` plus its own send rules, and openclaw cuts an
+AGENTS.md over 20,000 characters, keeping only its first 9,000 whole. So the
+section stays at most 11,900 characters, with `### Safety`, the gate rule and
+the end of `### Quotes` in its first 8,900, before the driver loop; `### Turn
+ids` and `### Off-topic questions (both sides)` come last. The off-topic rules
+there are short (the refusal line, a refusal turn reported with `off_topic`
+true, never an `off_topic` end claim); `refuse_with_turn` and the
+`wake`/resume rules live in javis-server's send rules only.
+`test/section-budget.test.js` checks the length, the offsets, the order and
+the Turn ids text.
 
 It also holds the turn report and peer-text helpers (findings F12, F46):
 `turnReport` builds one report with every field javis-server reads
@@ -96,7 +136,7 @@ conversation has ended.
 ## Tests
 
 ```bash
-npm test   # node --test: test/skill-md.test.js, test/fixtures.test.js, test/turn-report.test.js, test/send-rule.test.js, test/report-caps.test.js, test/two-way-link.test.js
+npm test   # node --test: test/skill-md.test.js, test/fixtures.test.js, test/turn-report.test.js, test/send-rule.test.js, test/report-caps.test.js, test/two-way-link.test.js, test/off-topic-server-end.test.js, test/turn-ids.test.js, test/turn-ids-repair1.test.js, test/section-budget.test.js
 ```
 
 `test/fixtures.test.js` runs the table in `test/fixtures/scoring-cases.json`

@@ -60,9 +60,9 @@ test('R16 TC-S2-3 a2a-asker: front matter name equals the folder, delivered by t
   assert.match(desc, /never installed/i, 'description says it is never installed');
 });
 
-test('R16 R18 TC-S2-3 a2a-asker: package.json is a2a-asker 0.2.1 with node --test', () => {
+test('R16 R18 TC-S2-3 a2a-asker: package.json is a2a-asker 0.2.2 with node --test', () => {
   assert.equal(PKG.name, 'a2a-asker');
-  assert.equal(PKG.version, '0.2.1');
+  assert.equal(PKG.version, '0.2.2');
   assert.equal(PKG.scripts && PKG.scripts.test, 'node --test');
 });
 

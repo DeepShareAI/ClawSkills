@@ -20,6 +20,41 @@ so: each summary shows up in HiJavis as its own card with **Allow** and **Don't 
 - **Leaves you alone when nothing changed.** A reworded summary of the same thing is not written
   again.
 
+## Asked mode (0.4.0)
+
+You can also say in the HiJavis Agent chat what you are looking for ("I would like to find people
+who are interested in HiJavis"). The skill searches all of your pages for that subject, not only the
+strongest ones, and writes one topic for it from those pages. It then tells you what it found, what
+it would say about you, what it wants to learn and the rules: that subject only; a quote asks you
+each time; Never share pages stay out; nothing is shared until you tap Allow.
+
+- With no page on the subject it writes nothing and says what would help.
+- A subject you said Don't share to in the last 30 days is offered again only when you say so.
+- An asked topic is outside the 3 daily topics, and the daily run never changes it. It ends 14 days
+  after Allow. You can have 3 at a time; for a 4th it lists them and asks which one to stop.
+- You can say to stop a search at any time.
+
+javis-server has the switch (`A2A_WISH_ENABLED`, off by default) and holds the limits. While it is
+off, the skill says the feature is not available yet. A dispatch run on a recording does nothing.
+
+The asked mode uses three commands, each with one line of JSON on stdin through a quoted heredoc
+(`<<'EOF'`):
+
+| command | stdin | prints |
+|---|---|---|
+| `node scripts/agent-card-writer.js wish-context` | `{"subject"}` | matching pages, live and declined subjects |
+| `node scripts/agent-card-writer.js wish-submit` | one topic plus `wish`, `chat_session_id?`, `offer_again?` | `{"written": true, ...}` or `{"written": false, "code": ...}` |
+| `node scripts/agent-card-writer.js wish-stop` | `{"summary_id"}` | `{"stopped": true}` or `{"stopped": false, "code": ...}` |
+
+`wish-submit` checks the topic like `submit` does and writes one pending row with `origin: asked`. It
+sends nothing for a topic with no source page (`wiki_pages` 0 or an empty `source_page_ids`).
+javis-server can refuse it: `wish_unavailable`, `wish_live`, `wish_declined` or `wish_limit`.
+`wish-stop` answers `not_found` or `already_ended` when there is nothing to stop.
+
+A subject whose asked key is not its daily slug (`C++`, mixed scripts, over 60 characters) has two
+keys, and javis-server compares keys only. For these, `wish-submit` and `submit` first read the
+declined subjects and match on the topic text, so a Don't share holds for both kinds of topic.
+
 ## How it runs
 
 A daily openclaw cron in your container (registered by javis-server) runs three steps:
@@ -58,5 +93,5 @@ npm test     # node --test, against a local fake server only
 ```
 
 Releases ship as annotated tags `agent-card-writer-v<version>` on this repo (first:
-`agent-card-writer-v0.1.0`; 0.2.0: up to 3 topics per person; 0.2.1: the compact context, at most 60 pages; current version 0.3.0: no roles, the depth signal
-`last_updated`, the Never share check).
+`agent-card-writer-v0.1.0`; 0.2.0: up to 3 topics per person; 0.2.1: the compact context, at most 60 pages; 0.3.0: no roles, the depth signal
+`last_updated`, the Never share check; current version 0.4.0: the asked mode).

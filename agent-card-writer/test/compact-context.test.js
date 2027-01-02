@@ -114,6 +114,10 @@ test('R1 TC-S2-2 compact context: bad source_count / updated_at sort last, ties 
   assert.equal(out.pages[2].source_count, 0);
 });
 
+// The daily run's sections only: "## Asked mode" repeats some of their wording and
+// must not stand in for it.
+const dailyOf = (md) => md.split(/^(?=## )/m).filter((s) => /^## (Run steps|Judgment)\n/.test(s)).join('');
+
 function startFake(context) {
   const server = http.createServer((req, res) => {
     req.resume();
@@ -155,20 +159,22 @@ test('R1 TC-S2-1 context CLI: prints the compact index (<= 60 pages, < 20 KB) fo
 
 test('R1 TC-S2-1 SKILL.md 0.2.1: one pass over the compact list, submit once, no extra listing', () => {
   const md = fs.readFileSync(path.join(DIR, 'SKILL.md'), 'utf8');
-  assert.match(md, /at most 60/);
-  assert.match(md, /total_pages/);
-  assert.match(md, /one pass/i);
-  assert.match(md, /submit.{0,20}once/i);
-  assert.match(md, /do not list|never list/i);
+  const daily = dailyOf(md);
+  assert.match(daily, /at most 60/);
+  assert.match(daily, /total_pages/);
+  assert.match(daily, /one pass/i);
+  assert.match(daily, /submit.{0,20}once/i);
+  assert.match(daily, /do not list|never list/i);
   assert.doesNotMatch(md, /updated_at\}/, 'the compact page has no updated_at field');
 });
 
+// The test name keeps 0.3.0; the release it checks is now 0.4.0 (R14).
 test('R1 TC-S2-1 version 0.3.0 (compact context since 0.2.1): package.json, SKILL_VERSION and README', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(DIR, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '0.3.0');
-  assert.equal(lib.SKILL_VERSION, '0.3.0');
+  assert.equal(pkg.version, '0.4.0');
+  assert.equal(lib.SKILL_VERSION, '0.4.0');
   const readme = fs.readFileSync(path.join(DIR, 'README.md'), 'utf8');
   assert.match(readme, /0\.2\.1/);
-  assert.match(readme, /current version 0\.3\.0/);
+  assert.match(readme, /current version 0\.4\.0/);
   assert.match(readme, /60 pages/);
 });

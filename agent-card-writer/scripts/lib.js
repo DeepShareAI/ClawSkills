@@ -5,7 +5,9 @@
  * Design 1, R1, R16. 0.2.0 (fix run 1): up to 3 topics per person, one row each.
  * 0.2.1 (fix run 2): the context command prints a compact index (compactContext).
  * 0.3.0 (a2a two-way conversation, R8/R11): each topic may carry last_updated (the depth
- * signal next to wiki_pages and notes); each compact page keeps its updated date. Auth follows todo-spend-tracker/scripts/lib.js: the gateway
+ * signal next to wiki_pages and notes); each compact page keeps its updated date.
+ * 0.4.0 (a2a talk triggers S2, R2/R3/R5/R6): the asked mode, one topic for a wish
+ * (wish-context, wish-submit, wish-stop). Auth follows todo-spend-tracker/scripts/lib.js: the gateway
  * token OPENCLAW_GATEWAY_TOKEN (injected in the openclaw container) as a Bearer,
  * against JAVIS_SERVER_URL (default http://javis-server:8000).
  */
@@ -15,7 +17,7 @@ const crypto = require('crypto');
 
 const SLUG = 'agent-card-writer';
 const TYPE = 'agent_card_summary';
-const SKILL_VERSION = '0.3.0';
+const SKILL_VERSION = '0.4.0';
 const DEFAULT_SERVER = 'http://javis-server:8000';
 
 const LIMITS = {
@@ -27,7 +29,12 @@ const LIMITS = {
   topics_max: 3,
   source_page_ids_max: 50,
   source_page_id_max_chars: 200,
+  subject_max_chars: 120,
+  wish_max_chars: 300,
 };
+
+const CHAT_SESSION_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
+const REFUSAL_CODE_RE = /^[a-z_]{1,40}$/;
 
 // The compact context (0.2.1): a 300-page index printed in full (146 KB) ran the
 // cron turn out of time. The agent sees only the strongest pages.
@@ -51,6 +58,8 @@ function requireToken() {
 
 // ---- HTTP ----------------------------------------------------------------
 // Messages name the path and status only: never the token, never the body.
+// ``detail`` is set only for a call that asks for it (keepDetail: the wish write,
+// whose 409 says why) and is never part of the message.
 class HttpError extends Error {
   constructor(message, status) {
     super(message);
@@ -58,7 +67,7 @@ class HttpError extends Error {
   }
 }
 
-async function request(method, urlPath, token, body) {
+async function request(method, urlPath, token, body, { keepDetail = false } = {}) {
   const headers = { Authorization: `Bearer ${token}`, Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   let res;
@@ -72,7 +81,13 @@ async function request(method, urlPath, token, body) {
     const cause = e && e.cause && e.cause.code ? e.cause.code : (e && e.message) || 'network error';
     throw new Error(`${method} ${urlPath} failed: ${cause}`);
   }
-  if (!res.ok) throw new HttpError(`${method} ${urlPath} -> HTTP ${res.status}`, res.status);
+  if (!res.ok) {
+    const err = new HttpError(`${method} ${urlPath} -> HTTP ${res.status}`, res.status);
+    if (keepDetail) {
+      try { err.detail = (await res.json()).detail; } catch (_) { /* no JSON body */ }
+    }
+    throw err;
+  }
   try { return await res.json(); } catch (_) { return null; }
 }
 
@@ -82,6 +97,99 @@ function getContext(token) {
 
 function postSkillData(token, body) {
   return request('POST', '/api/skill/data', token, body);
+}
+
+// ---- the asked mode: calls --------------------------------------------------
+const UNAVAILABLE = Object.freeze({ enabled: false, reason: 'wish_unavailable' });
+
+// The user's pages on a subject, the live wishes and the declined subjects. A
+// POST, so the user's words stay out of URL logs. An older server has no such
+// route (404/405): the feature is not available there.
+async function wishContext(token, subject) {
+  let res;
+  try {
+    res = await request('POST', '/api/a2a-match/skill/wish-context', token, { subject });
+  } catch (e) {
+    if (e.status === 404 || e.status === 405) return { ...UNAVAILABLE };
+    throw e;
+  }
+  if (!res || typeof res !== 'object' || Array.isArray(res)) {
+    throw new Error('wish-context: the server answer is not a JSON object.');
+  }
+  return res;
+}
+
+// ---- Don't share of a subject with two keys -----------------------------------
+// A subject askedSlug hashes has two keys: the daily slug and the asked one. The
+// server's Don't share check compares slugs only, so for these subjects (and no
+// others) the script also matches on the topic text the server holds.
+function hasOwnAskedKey(topic) {
+  return askedSlug(topic) !== topicSlug(topic);
+}
+
+// The first entry ({topic, ...}) on the same subject, or undefined.
+function sameSubject(entries, topic) {
+  const key = askedSlug(topic);
+  return listOf(entries).find((e) => e && typeof e.topic === 'string' && askedSlug(e.topic) === key);
+}
+
+// The refusal of a wish whose subject the server's check would miss, or null.
+// A live search on it is left to the server (live comes before declined).
+async function declinedWish(token, topic) {
+  const ctx = await wishContext(token, topic);
+  if (ctx.enabled !== true) return { written: false, code: UNAVAILABLE.reason };
+  const declined = !sameSubject(ctx.live, topic) && sameSubject(ctx.declined, topic);
+  return declined ? { written: false, code: 'wish_declined', topic: declined.topic, at: declined.at } : null;
+}
+
+// The daily topics to write: one the user said Don't share to on a search (kept
+// under its asked key) is left out. The others are ranked again.
+async function dropDeclined(token, subs) {
+  if (!subs.some((s) => hasOwnAskedKey(s.topic))) return subs;
+  const ctx = await getContext(token);
+  const discarded = ctx && ctx.discarded;
+  return subs
+    .filter((s) => !(hasOwnAskedKey(s.topic) && sameSubject(discarded, s.topic)))
+    .map((s, i) => ({ ...s, rank: i + 1 }));
+}
+
+// Write one asked row. A 409 with a code is a refusal (nothing was written), not
+// an error; only its code, live, topic and at are passed on.
+async function postWish(token, body) {
+  const { topic, offer_again: again } = body.items[0].payload;
+  if (!again && hasOwnAskedKey(topic)) {
+    const refusal = await declinedWish(token, topic);
+    if (refusal) return refusal;
+  }
+  let counts;
+  try {
+    counts = await request('POST', '/api/skill/data', token, body, { keepDetail: true });
+  } catch (e) {
+    const d = e.status === 409 ? e.detail : null;
+    if (!d || typeof d.code !== 'string' || !REFUSAL_CODE_RE.test(d.code)) throw e;
+    const refusal = { written: false, code: d.code };
+    for (const k of ['live', 'topic', 'at']) {
+      if (d[k] !== undefined) refusal[k] = d[k];
+    }
+    return refusal;
+  }
+  // A 200 that stored nothing: the account takes no wish.
+  if (!counts || !(counts.upserted > 0 || counts.unchanged > 0)) {
+    return { written: false, code: UNAVAILABLE.reason };
+  }
+  return { written: true, ...counts };
+}
+
+// Stop looking for one asked topic (it works with the switch off too).
+async function stopWish(token, summaryId) {
+  try {
+    await request('POST', `/api/a2a-match/wishes/${summaryId}/stop`, token);
+  } catch (e) {
+    if (e.status === 404) return { stopped: false, code: 'not_found' };
+    if (e.status === 409) return { stopped: false, code: 'already_ended' };
+    throw e;
+  }
+  return { stopped: true };
 }
 
 // ---- compact context ------------------------------------------------------
@@ -370,6 +478,72 @@ function rowItem(sub, now) {
   return { dedup_key: sub.topic_slug, status: 'pending', payload };
 }
 
+// ---- the asked mode: rules ---------------------------------------------------
+function requireObject(input, cmd, shape) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new Error(`${cmd} expects a JSON object ${shape}.`);
+  }
+  return input;
+}
+
+// The key of a wish's subject. topicSlug keeps only ASCII letters and digits, so
+// "AI 硬件", "AI 医疗" and "AI" would be one subject, as would "C++" and "C#": one
+// wish would overwrite or block another. When the slug loses something that tells
+// subjects apart (a letter or digit outside a-z0-9, "+", "#", or the cut at 60),
+// a hash of the whole subject follows it; else it is the daily slug, so the
+// server's Don't share check still matches (a hashed subject: dropDeclined and
+// declinedWish). The daily slugs stay as they are.
+function askedSlug(topic) {
+  const slug = topicSlug(topic);
+  const folded = cleanText(topic).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const ascii = folded.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (!ascii) return slug; // already a hash of the whole subject
+  if (ascii.length <= LIMITS.slug_max_chars && !/[+#]|(?![a-z0-9])[\p{L}\p{N}]/u.test(folded)) return slug;
+  const whole = folded.replace(/[^\p{L}\p{M}\p{N}+#]+/gu, '');
+  const hash = crypto.createHash('sha256').update(whole, 'utf8').digest('hex').slice(0, 12);
+  const head = slug.slice(0, LIMITS.slug_max_chars - hash.length - 1).replace(/-+$/g, '');
+  return `${head}-${hash}`;
+}
+
+// Pure: {"subject"} -> the cleaned subject of a wish-context search.
+function validateSubject(input) {
+  const { subject } = requireObject(input, 'wish-context', '{"subject"}');
+  const s = typeof subject === 'string' ? cleanText(subject) : '';
+  const n = Array.from(s).length;
+  if (n < 1 || n > LIMITS.subject_max_chars) {
+    throw new Error(`subject must be a string of 1-${LIMITS.subject_max_chars} chars.`);
+  }
+  return s;
+}
+
+// Pure: the agent's JSON for one wish -> a submission under the same rules as a
+// daily topic (keyed by askedSlug), plus the wish (cleaned, cut at 300 code points), chat_session_id
+// only when given and valid (R3: a wish needs no chat), offer_again only when true.
+function validateWish(input, opts = {}) {
+  requireObject(input, 'wish-submit', '{topic, summary, wiki_pages, notes, source_page_ids, wish}');
+  const sub = validateSubmission(input, opts);
+  if (sub === null) throw new Error('topic must be a string (with no pages on the subject, write nothing).');
+  // R5: an asked row needs a page behind it; the server does not check this.
+  if (sub.wiki_pages === 0 || sub.source_page_ids.length === 0) {
+    throw new Error('no page on this subject: write nothing and do not retry; tell the user to record or write a note about it, then ask again.');
+  }
+  sub.topic_slug = askedSlug(sub.topic);
+  const wish = typeof input.wish === 'string' ? cleanText(input.wish) : '';
+  if (!wish) throw new Error('wish must be a non-empty string: what the user said they are looking for.');
+  sub.wish = Array.from(wish).slice(0, LIMITS.wish_max_chars).join('').trimEnd();
+  const session = input.chat_session_id;
+  if (typeof session === 'string' && CHAT_SESSION_ID_RE.test(session)) sub.chat_session_id = session;
+  if (input.offer_again === true) sub.offer_again = true;
+  return sub;
+}
+
+// Pure: {"summary_id"} -> the id of the asked row to stop.
+function validateSummaryId(input) {
+  const { summary_id: id } = requireObject(input, 'wish-stop', '{"summary_id"}');
+  if (!Number.isSafeInteger(id) || id < 1) throw new Error('summary_id must be a positive integer from a live list.');
+  return id;
+}
+
 // Pure: validated submissions -> ONE POST /api/skill/data upsert body, one pending
 // row per topic in rank order. Upsert never deletes: rows not resent are kept.
 function buildBodyMany(subs, { now } = {}) {
@@ -380,6 +554,18 @@ function buildBodyMany(subs, { now } = {}) {
 // Pure: a validated submission -> the POST /api/skill/data body (one pending row).
 function buildBody(sub, { now } = {}) {
   return buildBodyMany([sub], { now });
+}
+
+// Pure: a validated wish -> the body of one asked row. The server keys it apart
+// from the daily rows.
+function buildWishBody(wish, { now } = {}) {
+  const body = buildBody(wish, { now });
+  const { payload } = body.items[0];
+  payload.origin = 'asked';
+  payload.wish = wish.wish;
+  if (wish.chat_session_id !== undefined) payload.chat_session_id = wish.chat_session_id;
+  if (wish.offer_again === true) payload.offer_again = true;
+  return body;
 }
 
 module.exports = {
@@ -396,6 +582,10 @@ module.exports = {
   compactContext,
   formatContext,
   postSkillData,
+  dropDeclined,
+  wishContext,
+  postWish,
+  stopWish,
   topicSlug,
   countSentences,
   findPersonalData,
@@ -405,4 +595,8 @@ module.exports = {
   isSubArea,
   buildBody,
   buildBodyMany,
+  validateSubject,
+  validateWish,
+  validateSummaryId,
+  buildWishBody,
 };

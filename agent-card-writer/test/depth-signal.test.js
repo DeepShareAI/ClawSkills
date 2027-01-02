@@ -23,6 +23,10 @@ const GOOD = {
   source_page_ids: ['hijavis', 'hijavis-ios-app'],
 };
 
+// The daily run's sections only: "## Asked mode" repeats some of their wording and
+// must not stand in for it.
+const dailyOf = (md) => md.split(/^(?=## )/m).filter((s) => /^## (Run steps|Judgment)\n/.test(s)).join('');
+
 test('test_r11_tc_s2_2_last_updated_accepted_and_kept', () => {
   const v = lib.validateSubmission({ ...GOOD, last_updated: '2026-12-10' }, { now: NOW });
   assert.equal(v.last_updated, '2026-12-10');
@@ -66,7 +70,7 @@ test('test_r11_tc_s2_2_payload_carries_last_updated', () => {
     last_updated: '2026-12-10',
     rank: 1,
     written_at: '2026-12-17T09:00:00.000Z',
-    skill_version: '0.3.0',
+    skill_version: '0.4.0',
   });
 });
 
@@ -86,11 +90,11 @@ test('test_r11_tc_s2_2_compact_context_keeps_updated_date', () => {
 });
 
 test('test_r11_tc_s2_2_skill_md_describes_last_updated', () => {
-  const md = fs.readFileSync(path.join(DIR, 'SKILL.md'), 'utf8');
-  assert.match(md, /"last_updated": "\d{4}-\d{2}-\d{2}"/, 'submit example carries last_updated');
-  assert.match(md, /last_updated.{0,200}newest/is);
-  assert.match(md, /pages:<n>/);
-  assert.match(md, /sources:<n>/);
+  const daily = dailyOf(fs.readFileSync(path.join(DIR, 'SKILL.md'), 'utf8'));
+  assert.match(daily, /"last_updated": "\d{4}-\d{2}-\d{2}"/, 'submit example carries last_updated');
+  assert.match(daily, /last_updated.{0,200}newest/is);
+  assert.match(daily, /pages:<n>/);
+  assert.match(daily, /sources:<n>/);
   const readme = fs.readFileSync(path.join(DIR, 'README.md'), 'utf8');
   assert.match(readme, /last_updated/);
 });

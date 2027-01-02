@@ -81,6 +81,10 @@ function run(args, { url, stdin } = {}) {
   });
 }
 
+// The daily run's sections only: "## Asked mode" repeats some of their wording and
+// must not stand in for it.
+const dailyOf = (md) => md.split(/^(?=## )/m).filter((s) => /^## (Run steps|Judgment)\n/.test(s)).join('');
+
 // ---- validation ----------------------------------------------------------------
 
 test('R1 TC-S2-1 multi-topic: {"topics": [3 topics]} validates to 3 submissions, strongest first', () => {
@@ -165,7 +169,7 @@ test('R1 TC-S2-1 multi-topic: one upsert body with one pending row per topic, ke
     assert.equal(item.status, 'pending');
     assert.equal(item.payload.rank, i + 1);
     assert.equal(item.payload.topic_slug, item.dedup_key);
-    assert.equal(item.payload.skill_version, '0.3.0');
+    assert.equal(item.payload.skill_version, '0.4.0');
     assert.equal(item.payload.written_at, '2026-12-02T09:00:00.000Z');
   }
   assert.deepEqual(body.items[1].payload, {
@@ -177,7 +181,7 @@ test('R1 TC-S2-1 multi-topic: one upsert body with one pending row per topic, ke
     source_page_ids: ['machine-learning', 'asr-models'],
     rank: 2,
     written_at: '2026-12-02T09:00:00.000Z',
-    skill_version: '0.3.0',
+    skill_version: '0.4.0',
   });
 });
 
@@ -226,18 +230,20 @@ test('R1 TC-S2-2 multi-topic: one bad topic refuses the whole submit, one-line e
 
 test('R1 TC-S2-1 multi-topic: SKILL.md asks for up to 3 distinct topics, strongest first, and the topics list', () => {
   const md = fs.readFileSync(path.join(DIR, 'SKILL.md'), 'utf8');
-  assert.match(md, /up to 3 topics/i);
-  assert.match(md, /strongest first/i);
-  assert.match(md, /sub-area/i);
-  assert.match(md, /"topics": \[/);
-  assert.match(md, /discarded/);
+  const daily = dailyOf(md);
+  assert.match(daily, /up to 3 topics/i);
+  assert.match(daily, /strongest first/i);
+  assert.match(daily, /sub-area/i);
+  assert.match(daily, /"topics": \[/);
+  assert.match(daily, /discarded/);
   assert.doesNotMatch(md, /the ONE topic/);
 });
 
+// The test name keeps 0.3.0; the release it checks is now 0.4.0 (R14).
 test('R1 TC-S2-1 multi-topic: package.json, SKILL_VERSION and README say 0.3.0 (multi-topic since 0.2.0)', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(DIR, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '0.3.0');
-  assert.equal(lib.SKILL_VERSION, '0.3.0');
+  assert.equal(pkg.version, '0.4.0');
+  assert.equal(lib.SKILL_VERSION, '0.4.0');
   assert.match(pkg.description, /up to 3 topics/i);
   const readme = fs.readFileSync(path.join(DIR, 'README.md'), 'utf8');
   assert.match(readme, /up to 3 topics/i);
